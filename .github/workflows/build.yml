@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
+      - name: Checkout source
         uses: actions/checkout@v4
 
       - name: Setup Java 17
@@ -25,7 +25,9 @@ jobs:
           java-version: '17'
 
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
 
       - name: Install Android SDK 35
         run: |
@@ -33,31 +35,41 @@ jobs:
             "platforms;android-35" \
             "build-tools;35.0.0"
 
-      - name: Setup Gradle 8.7
-        uses: gradle/actions/setup-gradle@v6
-        with:
-          gradle-version: '8.7'
-
       - name: Extract NeuroAI ZIP
         run: |
-          ZIP=$(find . -maxdepth 2 -name "NeuroAI_Full_Source.zip" -print -quit)
+          ZIP=$(find . -maxdepth 3 -name "NeuroAI_Full_Source.zip" -print -quit)
+
           if [ -z "$ZIP" ]; then
-            echo "NeuroAI_Full_Source.zip tidak ditemukan!"
+            echo "ZIP NeuroAI tidak ditemukan"
             exit 1
           fi
 
           mkdir -p extracted
           unzip -q "$ZIP" -d extracted
 
-          PROJECT=$(find extracted -name settings.gradle -type f -print -quit | xargs dirname)
+          SETTINGS_FILE=$(find extracted -type f -name settings.gradle -print -quit)
 
-          if [ -z "$PROJECT" ] || [ ! -f "$PROJECT/build.gradle" ]; then
-            echo "File project Gradle tidak ditemukan!"
+          if [ -z "$SETTINGS_FILE" ]; then
+            echo "settings.gradle tidak ditemukan dalam ZIP"
             exit 1
           fi
 
-          echo "PROJECT_DIR=$PROJECT" >> "$GITHUB_ENV"
-          echo "Project ditemukan: $PROJECT"
+          PROJECT_DIR="${SETTINGS_FILE%/settings.gradle}"
+
+          if [ ! -f "$PROJECT_DIR/build.gradle" ]; then
+            echo "build.gradle tidak ditemukan"
+            exit 1
+          fi
+
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+          echo "Project ditemukan:"
+          ls -la "$PROJECT_DIR"
+
+      - name: Setup Gradle 8.7
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '8.7'
 
       - name: Build NeuroAI APK
         run: |
